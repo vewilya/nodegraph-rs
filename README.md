@@ -27,7 +27,11 @@ pulling in the full resvg/usvg stack.
 ```
 theme: kraft              # kraft | teal | coral | mono | dark
 direction: right          # right | left | down | up
-bg: transparent           # transparent | theme | a hex color
+bg: transparent           # transparent | theme | a hex color, RRGGBB (6 hex
+                            # digits, no leading #  - a literal # starts a
+                            # line comment, so "bg: #112233" would have the
+                            # color stripped off; write "bg: 112233" instead.
+                            # Anything else is rejected at parse time.
 title: Deploy Pipeline           # optional, drawn centered above the diagram
 subtitle: staging to production  # optional, drawn below the title
 
@@ -102,6 +106,16 @@ save_svg(&mut graph, &fonts, "out.svg", None)?;
 render_png(&mut graph, &fonts, "out.png", None, None, None)?;
 render_png(&mut graph, &fonts, "out@2x.png", None, None, Some(2.0))?; // 2x scale
 ```
+
+## Tests
+
+```bash
+cargo test
+```
+
+Unit tests live in `#[cfg(test)] mod tests` blocks colocated with the code
+they cover (`parser.rs`, `model.rs`, `theme.rs`, `geometry.rs`, `layout.rs`,
+`text_metrics.rs`) — no separate integration test crate.
 
 ## Fonts
 
