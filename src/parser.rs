@@ -284,3 +284,139 @@ fn extract_quoted(s: &str) -> Option<(String, &str)> {
     let text = s[..end].replace("\\n", "\n");
     Some((text, &s[end + 1..]))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Background, Direction};
+
+    #[test]
+    fn parses_minimal_chain() {
+        let g = parse("node a \"A\"\nnode b \"B\"\na -> b\n").unwrap();
+        assert_eq!(g.order, vec!["a", "b"]);
+        assert_eq!(g.edges.len(), 1);
+        assert_eq!(g.edges[0].source, "a");
+        assert_eq!(g.edges[0].target, "b");
+        assert!(g.edges[0].arrow);
+        assert!(!g.edges[0].bidirectional);
+    }
+
+    #[test]
+    fn strips_comments_and_blank_lines() {
+        let g = parse("# a top comment\n\nnode a \"A\" # trailing\n").unwrap();
+        assert_eq!(g.order, vec!["a"]);
+        assert_eq!(g.nodes["a"].title, "A");
+    }
+
+    #[test]
+    fn header_theme_and_direction_keywords() {
+        let g = parse("theme: teal\ndirection: down\ntitle: Overview\nsubtitle: v2\nnode a \"A\"\n").unwrap();
+        assert_eq!(g.theme, "teal");
+        assert_eq!(g.direction, Direction::Down);
+        assert_eq!(g.title.as_deref(), Some("Overview"));
+        assert_eq!(g.subtitle.as_deref(), Some("v2"));
+    }
+
+    #[test]
+    fn rejects_invalid_direction() {
+        let Err(err) = parse("direction: sideways\nnode a \"A\"\n") else {
+            panic!("expected an error");
+        };
+        assert!(err.contains("line 1"));
+    }
+
+    #[test]
+    fn bg_accepts_theme_transparent_and_hex() {
+        assert!(matches!(parse("bg: theme\nnode a \"A\"\n").unwrap().bg, Background::Theme));
+        assert!(matches!(
+            parse("bg: transparent\nnode a \"A\"\n").unwrap().bg,
+            Background::Transparent
+        ));
+        match parse("bg: 112233\nnode a \"A\"\n").unwrap().bg {
+            Background::Hex(hex) => assert_eq!(hex, "112233"),
+            other => panic!("expected Hex, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn bg_rejects_malformed_hex() {
+        for bad in ["red", "12345", "1122333", "zzzzzz"] {
+            let src = format!("bg: {bad}\nnode a \"A\"\n");
+            let Err(err) = parse(&src) else {
+                panic!("expected rejection for '{bad}'");
+            };
+            assert!(err.contains("invalid bg"), "expected rejection for '{bad}', got: {err}");
+        }
+    }
+
+    #[test]
+    fn bg_rejects_svg_attribute_injection_attempt() {
+        let src = "bg: x\"/><script>alert(1)</script><rect fill=\"x\nnode a \"A\"\n";
+        let Err(err) = parse(src) else {
+            panic!("expected an error");
+        };
+        assert!(err.contains("invalid bg"));
+    }
+
+    #[test]
+    fn node_parses_subtitle_color_offset_and_comments() {
+        let g = parse("node a \"Title\" / \"Sub\" color=2 offset=3,-4 comment_left=\"H\" / \"S\"\n").unwrap();
+        let n = &g.nodes["a"];
+        assert_eq!(n.title, "Title");
+        assert_eq!(n.subtitle.as_deref(), Some("Sub"));
+        assert_eq!(n.color, Some(2));
+        assert_eq!((n.dx, n.dy), (3.0, -4.0));
+        let comment = n.comment_left.as_ref().unwrap();
+        assert_eq!(comment.heading, "H");
+        assert_eq!(comment.subtext.as_deref(), Some("S"));
+    }
+
+    #[test]
+    fn node_rejects_out_of_range_color() {
+        assert!(parse("node a \"A\" color=4\n").is_err());
+        assert!(parse("node a \"A\" color=0\n").is_err());
+    }
+
+    #[test]
+    fn side_shorthand_matches_explicit_offset() {
+        let a = parse("node a \"A\" side=left\n").unwrap();
+        let b = parse("node a \"A\" offset=-100,0\n").unwrap();
+        assert_eq!((a.nodes["a"].dx, a.nodes["a"].dy), (b.nodes["a"].dx, b.nodes["a"].dy));
+
+        let c = parse("node a \"A\" side=up:25\n").unwrap();
+        assert_eq!((c.nodes["a"].dx, c.nodes["a"].dy), (0.0, -25.0));
+    }
+
+    #[test]
+    fn edge_variants_and_label_offset() {
+        let g = parse("node a \"A\"\nnode b \"B\"\na <-> b : \"lbl\" offset=1,2\n").unwrap();
+        let e = &g.edges[0];
+        assert!(e.arrow);
+        assert!(e.bidirectional);
+        assert_eq!(e.label.as_deref(), Some("lbl"));
+        assert_eq!((e.label_dx, e.label_dy), (1.0, 2.0));
+
+        let g2 = parse("node a \"A\"\nnode b \"B\"\na -- b\n").unwrap();
+        assert!(!g2.edges[0].arrow);
+        assert!(!g2.edges[0].bidirectional);
+    }
+
+    #[test]
+    fn edge_to_unknown_node_is_an_error() {
+        let Err(err) = parse("node a \"A\"\na -> b\n") else {
+            panic!("expected an error");
+        };
+        assert!(err.contains("unknown node"));
+    }
+
+    #[test]
+    fn quoted_string_escapes_newline() {
+        let g = parse("node a \"Line1\\nLine2\"\n").unwrap();
+        assert_eq!(g.nodes["a"].title, "Line1\nLine2");
+    }
+
+    #[test]
+    fn unparseable_line_is_an_error() {
+        assert!(parse("not a valid line\n").is_err());
+    }
+}

@@ -393,3 +393,88 @@ pub fn layout(graph: &mut Graph, fonts: &Fonts) -> LayoutResult {
         content_y0,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::NodeAttrs;
+    use crate::text_metrics::Fonts;
+
+    fn chain_graph() -> Graph {
+        let mut g = Graph::new();
+        g.add_node("a", "A", None, NodeAttrs::default());
+        g.add_node("b", "B", None, NodeAttrs::default());
+        g.add_node("c", "C", None, NodeAttrs::default());
+        g.add_edge("a", "b", None, true, false, (0.0, 0.0)).unwrap();
+        g.add_edge("b", "c", None, true, false, (0.0, 0.0)).unwrap();
+        g
+    }
+
+    #[test]
+    fn compute_ranks_orders_a_simple_chain() {
+        let ranks = compute_ranks(&chain_graph());
+        assert_eq!(ranks["a"], 0);
+        assert_eq!(ranks["b"], 1);
+        assert_eq!(ranks["c"], 2);
+    }
+
+    #[test]
+    fn compute_ranks_uses_the_longest_path_on_fan_in() {
+        let mut g = Graph::new();
+        g.add_node("a", "A", None, NodeAttrs::default());
+        g.add_node("b", "B", None, NodeAttrs::default());
+        g.add_node("c", "C", None, NodeAttrs::default());
+        // c is reachable directly from a (length 1) and via b (length 2);
+        // longest-path ranking should place it clear of b's row.
+        g.add_edge("a", "c", None, true, false, (0.0, 0.0)).unwrap();
+        g.add_edge("a", "b", None, true, false, (0.0, 0.0)).unwrap();
+        g.add_edge("b", "c", None, true, false, (0.0, 0.0)).unwrap();
+        let ranks = compute_ranks(&g);
+        assert_eq!(ranks["a"], 0);
+        assert_eq!(ranks["b"], 1);
+        assert_eq!(ranks["c"], 2);
+    }
+
+    #[test]
+    fn compute_ranks_terminates_on_a_cycle() {
+        let mut g = Graph::new();
+        g.add_node("a", "A", None, NodeAttrs::default());
+        g.add_node("b", "B", None, NodeAttrs::default());
+        g.add_edge("a", "b", None, true, false, (0.0, 0.0)).unwrap();
+        g.add_edge("b", "a", None, true, false, (0.0, 0.0)).unwrap();
+        // The bound is graph.order.len() passes; this call returning at all
+        // (rather than hanging) is the property under test.
+        let ranks = compute_ranks(&g);
+        assert!(ranks.contains_key("a") && ranks.contains_key("b"));
+    }
+
+    #[test]
+    fn layout_sizes_and_positions_nodes_along_the_main_axis() {
+        let fonts = Fonts::load().unwrap();
+        let mut g = chain_graph();
+        let lay = layout(&mut g, &fonts);
+        assert!(lay.canvas_w > 0.0 && lay.canvas_h > 0.0);
+        // Default direction is Right, so rank advances along x.
+        assert!(g.nodes["a"].x < g.nodes["b"].x);
+        assert!(g.nodes["b"].x < g.nodes["c"].x);
+        for id in &g.order {
+            let n = &g.nodes[id];
+            assert!(n.w > 0.0 && n.h > 0.0);
+        }
+    }
+
+    #[test]
+    fn layout_handles_an_empty_graph_without_panicking() {
+        let fonts = Fonts::load().unwrap();
+        let mut g = Graph::new();
+        let lay = layout(&mut g, &fonts);
+        assert!(lay.canvas_w > 0.0 && lay.canvas_h > 0.0);
+    }
+
+    #[test]
+    fn text_block_line_centers_centers_around_the_given_y() {
+        let (top, bottom) = text_block_line_centers(2, 10.0, 1, 8.0, 100.0);
+        assert_eq!(top, vec![91.0, 101.0]);
+        assert_eq!(bottom, vec![110.0]);
+    }
+}

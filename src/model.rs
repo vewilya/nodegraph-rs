@@ -183,3 +183,47 @@ impl Graph {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn add_node_registers_order_once_and_last_write_wins() {
+        let mut g = Graph::new();
+        g.add_node("a", "A", None, NodeAttrs::default());
+        g.add_node("b", "B", None, NodeAttrs::default());
+        g.add_node("a", "A2", Some("sub"), NodeAttrs::default());
+        assert_eq!(g.order, vec!["a", "b"]);
+        assert_eq!(g.nodes["a"].title, "A2");
+        assert_eq!(g.nodes["a"].subtitle.as_deref(), Some("sub"));
+    }
+
+    #[test]
+    fn add_edge_rejects_unknown_endpoints() {
+        let mut g = Graph::new();
+        g.add_node("a", "A", None, NodeAttrs::default());
+        assert!(g.add_edge("a", "missing", None, true, false, (0.0, 0.0)).is_err());
+        assert!(g.add_edge("missing", "a", None, true, false, (0.0, 0.0)).is_err());
+    }
+
+    #[test]
+    fn add_edge_succeeds_between_known_nodes() {
+        let mut g = Graph::new();
+        g.add_node("a", "A", None, NodeAttrs::default());
+        g.add_node("b", "B", None, NodeAttrs::default());
+        g.add_edge("a", "b", Some("lbl"), true, false, (1.0, 2.0)).unwrap();
+        assert_eq!(g.edges.len(), 1);
+        assert_eq!(g.edges[0].label.as_deref(), Some("lbl"));
+        assert_eq!((g.edges[0].label_dx, g.edges[0].label_dy), (1.0, 2.0));
+    }
+
+    #[test]
+    fn direction_from_str_recognizes_all_four_and_rejects_others() {
+        assert_eq!(Direction::from_str("right"), Some(Direction::Right));
+        assert_eq!(Direction::from_str("left"), Some(Direction::Left));
+        assert_eq!(Direction::from_str("up"), Some(Direction::Up));
+        assert_eq!(Direction::from_str("down"), Some(Direction::Down));
+        assert_eq!(Direction::from_str("diagonal"), None);
+    }
+}

@@ -133,3 +133,34 @@ pub fn hex_to_rgb(hex: &str) -> (u8, u8, u8) {
     let b = u8::from_str_radix(&h[4..6], 16).unwrap_or(0);
     (r, g, b)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_themes_resolve_and_unknown_does_not() {
+        for name in theme_names() {
+            assert!(get_theme(name).is_some(), "expected theme '{name}' to resolve");
+        }
+        assert!(get_theme("nonexistent").is_none());
+    }
+
+    #[test]
+    fn node_color_falls_back_to_default_for_none_zero_and_out_of_range() {
+        let theme = get_theme("kraft").unwrap();
+        let default = (theme.node_fill, theme.node_stroke);
+        assert_eq!(theme.node_color(None), default);
+        assert_eq!(theme.node_color(Some(0)), default);
+        assert_eq!(theme.node_color(Some(4)), default);
+        assert_eq!(theme.node_color(Some(1)), theme.node_colors[0]);
+        assert_eq!(theme.node_color(Some(3)), theme.node_colors[2]);
+    }
+
+    #[test]
+    fn hex_to_rgb_parses_with_and_without_hash_prefix() {
+        assert_eq!(hex_to_rgb("#000000"), (0, 0, 0));
+        assert_eq!(hex_to_rgb("FFFFFF"), (255, 255, 255));
+        assert_eq!(hex_to_rgb("#B03A2E"), (0xB0, 0x3A, 0x2E));
+    }
+}

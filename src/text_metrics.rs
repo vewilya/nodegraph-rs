@@ -47,3 +47,36 @@ pub fn max_line_width(face: &Face, text: &str, size: f32) -> f32 {
 pub fn line_count(text: &str) -> usize {
     text.split('\n').count()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fonts_load_embedded_font_data() {
+        assert!(Fonts::load().is_ok());
+    }
+
+    #[test]
+    fn text_width_is_zero_for_empty_and_grows_with_length() {
+        let fonts = Fonts::load().unwrap();
+        assert_eq!(text_width(&fonts.regular, "", 12.0), 0.0);
+        let short = text_width(&fonts.regular, "A", 12.0);
+        let long = text_width(&fonts.regular, "AAAA", 12.0);
+        assert!(short > 0.0);
+        assert!(long > short);
+    }
+
+    #[test]
+    fn line_count_counts_newline_separated_lines() {
+        assert_eq!(line_count("one line"), 1);
+        assert_eq!(line_count("line1\nline2\nline3"), 3);
+    }
+
+    #[test]
+    fn max_line_width_picks_the_widest_line() {
+        let fonts = Fonts::load().unwrap();
+        let w = max_line_width(&fonts.regular, "a\nlonger line\nb", 12.0);
+        assert_eq!(w, text_width(&fonts.regular, "longer line", 12.0));
+    }
+}
