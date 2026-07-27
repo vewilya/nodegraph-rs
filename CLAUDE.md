@@ -8,7 +8,7 @@ A Rust port of a Python `nodegraph` library: parses a small text DSL describing
 node/edge diagrams, computes a layered layout, and renders to SVG and PNG.
 Only two external dependencies (`ttf-parser`, `tiny-skia`) — no `clap`, no
 `resvg`/`usvg`. The build has been verified to compile and produce output
-(`cargo build` succeeds, no test suite exists yet).
+(`cargo build` succeeds).
 
 ## Commands
 
@@ -17,12 +17,15 @@ cargo build                      # build lib + CLI
 cargo run --bin nodegraph -- examples/signal_chain.txt -o out.svg out.png
 cargo run --bin nodegraph -- examples/branching.txt -o out.png --theme teal --transparent
 cargo check                      # fast type-check without codegen
+cargo test                       # run the unit test suite
 ```
 
-There is currently no test suite (`cargo test` compiles but runs 0 tests).
-When adding tests, prefer `#[cfg(test)]` unit tests colocated in the relevant
-module (e.g. `parser.rs`, `layout.rs`) since the crate is small enough that
-integration tests aren't yet warranted.
+Unit tests live in `#[cfg(test)]` modules colocated with the code they cover
+(`parser.rs`, `model.rs`, `theme.rs`, `geometry.rs`, `layout.rs`,
+`text_metrics.rs`) rather than in a separate integration test crate, since
+the crate is small enough that a colocated module per file is sufficient.
+Keep new tests colocated the same way unless a case genuinely needs to
+exercise multiple modules together.
 
 ## Architecture: one layout, two renderers
 
@@ -43,7 +46,14 @@ parser.rs  →  Graph (model.rs)  →  layout.rs  →  render_svg.rs
 - `parser.rs` — hand-rolled line-by-line parser for the text DSL (see README
   for grammar: `theme:`, `direction:`, `bg:`, `node id "Title" / "Subtitle"`,
   edges via `->`, `--`, `<->`, optional `: "label"`). No regex; deliberately
-  simple grammar. `#` starts a line comment.
+  simple grammar. `#` starts a line comment. `bg:` values other than `theme`/
+  `transparent` are validated as a well-formed 6-digit hex color
+  (`is_valid_hex_color`) at parse time and rejected otherwise — this is the
+  one field in the DSL that ends up unescaped in generated SVG output
+  (`render_svg.rs` writes it straight into a `fill="..."` attribute), so
+  keep the validation at parse time rather than relaxing it; without it a
+  crafted `bg:` line can break out of that attribute and inject arbitrary
+  SVG/script markup.
 - `layout.rs` — layered (Sugiyama-style) layout, *not* a general graph layout
   engine. Ranks nodes by longest path from a source (BFS-style relaxation,
   bounded by `graph.order.len()` iterations so cycles can't infinite-loop).
@@ -59,8 +69,10 @@ parser.rs  →  Graph (model.rs)  →  layout.rs  →  render_svg.rs
   node's box edge, based on `Direction`. Shared by both renderers.
 - `theme.rs` — five built-in palettes (`kraft`, `teal`, `coral`, `mono`,
   `dark`) as plain hex-string structs, consumed identically by both
-  renderers. `hex_to_rgb` panics on malformed hex by design — only ever
-  called on generated or pre-validated strings.
+  renderers. `hex_to_rgb` slices its input at fixed byte offsets and can
+  panic on malformed hex — only ever called on the theme's own `&'static`
+  color constants or a `bg:` value that `parser.rs` has already validated
+  as well-formed; don't add a new caller without validating first.
 - `render_svg.rs` — string-building SVG output.
 - `render_png.rs` — draws the *same* geometry as vector primitives via
   `tiny-skia` (rounded rects, stroked lines, filled arrowhead triangles) and
