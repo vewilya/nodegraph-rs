@@ -9,7 +9,7 @@ two dependencies (`ttf-parser`, `tiny-skia`) — no `clap`, no
 
 ## Disclaimer 
 
-This library was shamelessly vibe-coded for my own personal use and in a time of need - Thanks to claude.ai! I know that there's a view tools out there, that are kind of nice. But I had certain things in mind that I wanted to tackle with this. And Claude and I did. That's enough for me on this road. Use it, if you like, at your own peril. 
+This library was shamelessly vibe coded for my own personal use and in a time of need - thanks to Claude! I know that there's a view tools out there, that are kind of nice. But I had certain things in mind that I wanted to tackle with this. And Claude and I did. That's enough for me on this road. Use it, if you like, at your own peril. 
 
 ## Why tiny-skia + ttf-parser instead of resvg
 
