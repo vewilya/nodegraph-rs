@@ -1,0 +1,18 @@
+[package]
+name = "nodegraph"
+version = "0.1.0"
+edition = "2021"
+description = "Small library for text-described node/edge diagrams, exported to SVG and PNG."
+license = "MIT"
+
+[dependencies]
+ttf-parser = "0.24"
+tiny-skia = "0.11"
+
+[lib]
+name = "nodegraph"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nodegraph"
+path = "src/bin/nodegraph.rs"

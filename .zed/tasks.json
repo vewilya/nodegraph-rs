@@ -1,0 +1,6 @@
+[
+  {
+    "label": "Build and Run",
+    "command": "cargo run examples/branching.txt -o examples/test.png --scale 4 && open -a Preview examples/test.png"
+  }
+]

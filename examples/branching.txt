@@ -1,0 +1,19 @@
+theme: teal
+direction: down
+title: Pipeline Overview
+subtitle: fan-out / fan-in example
+
+node input   "Input" color=1
+node split   "Split" / "partition work"
+node a       "Worker A" color=1
+node b       "Worker B" color=2
+node c       "Worker C" color=3
+node merge   "Merge" / "combine results"
+
+input -> split
+split -> a
+split -> b
+split -> c
+a -> merge
+b -> merge : "3-way merge"
+c -> merge
