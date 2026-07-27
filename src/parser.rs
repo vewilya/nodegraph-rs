@@ -58,7 +58,12 @@ pub fn parse(text: &str) -> Result<Graph, String> {
             graph.bg = match value {
                 "theme" => Background::Theme,
                 "transparent" => Background::Transparent,
-                hex => Background::Hex(hex.to_string()),
+                hex if is_valid_hex_color(hex) => Background::Hex(hex.to_string()),
+                other => {
+                    return Err(format!(
+                        "line {line_no}: invalid bg '{other}', expected 'theme', 'transparent', or a hex color like '#RRGGBB'"
+                    ))
+                }
             };
             continue;
         }
@@ -89,6 +94,17 @@ pub fn parse(text: &str) -> Result<Graph, String> {
     }
 
     Ok(graph)
+}
+
+/// True if `s` is a well-formed `#RRGGBB` (or `RRGGBB`) hex color - the
+/// only shape `theme::hex_to_rgb` and the SVG/PNG renderers accept for a
+/// `bg:` value. Rejecting anything else here (rather than at render time)
+/// keeps malformed or adversarial `bg:` text out of `Background::Hex`
+/// entirely, so it can never reach an unescaped SVG attribute or a fixed-
+/// width byte slice.
+fn is_valid_hex_color(s: &str) -> bool {
+    let h = s.strip_prefix('#').unwrap_or(s);
+    h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn strip_comment(line: &str) -> &str {
