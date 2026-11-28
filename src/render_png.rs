@@ -1,4 +1,4 @@
-//! PNG output backend, built on tiny-skia + ttf-parser.
+//! PNG output backend, built on tiny-skia + skrifa.
 //!
 //! Draws the same layout as render_svg.rs (identical Node.x/y/w/h, from
 //! the same layout() call) directly as vector primitives - rounded
@@ -7,7 +7,7 @@
 //! an SVG rasterizer. Keeps SVG and PNG output in sync deliberately,
 //! since both consume layout.rs and text_metrics.rs.
 //!
-//! NOTE: this file was written against the tiny-skia / ttf-parser APIs
+//! NOTE: this file was written against the tiny-skia / skrifa APIs
 //! as documented up to early 2026 training data, but was NOT compiled in
 //! the environment that generated it (no Rust toolchain / network there).
 //! If method names have shifted in the versions Cargo resolves, the
@@ -15,7 +15,9 @@
 //! `tiny_skia::Pixmap` / `PathBuilder` signatures if `cargo build` flags
 //! anything here.
 
-use ttf_parser::{Face, GlyphId, OutlineBuilder};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::{DrawSettings, OutlinePen};
+use skrifa::{FontRef, MetadataProvider};
 use tiny_skia::{
     Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform,
 };
@@ -89,7 +91,7 @@ struct GlyphOutline {
     pb: PathBuilder,
 }
 
-impl OutlineBuilder for GlyphOutline {
+impl OutlinePen for GlyphOutline {
     fn move_to(&mut self, x: f32, y: f32) {
         self.pb.move_to(x, y);
     }
@@ -112,7 +114,7 @@ impl OutlineBuilder for GlyphOutline {
 /// `page_transform` is applied).
 fn draw_text(
     pixmap: &mut Pixmap,
-    face: &Face,
+    face: &FontRef,
     text: &str,
     center_x: f32,
     center_y: f32,
@@ -120,24 +122,35 @@ fn draw_text(
     hex_color: &str,
     page_transform: Transform,
 ) {
-    let scale = size / face.units_per_em() as f32;
+    // Unscaled = design units, scaled to px here with the same arithmetic
+    // text_metrics uses, so drawn glyphs land exactly inside measured boxes.
+    let unscaled = (Size::unscaled(), LocationRef::default());
+    let metrics = face.metrics(unscaled.0, unscaled.1);
+    let scale = size / metrics.units_per_em as f32;
     let total_w = text_width(face, text, size);
 
-    let ascent = face.ascender() as f32 * scale;
-    let descent = face.descender() as f32 * scale;
+    let ascent = metrics.ascent * scale;
+    let descent = metrics.descent * scale;
     let baseline_y = center_y + (ascent + descent) / 2.0;
 
     let paint = solid_paint(hex_color);
     let mut pen_x = center_x - total_w / 2.0;
 
+    let charmap = face.charmap();
+    let advances = face.glyph_metrics(unscaled.0, unscaled.1);
+    let outlines = face.outline_glyphs();
+
     for c in text.chars() {
-        let Some(gid): Option<GlyphId> = face.glyph_index(c) else {
+        let Some(gid) = charmap.map(c) else {
             continue;
         };
-        let advance = face.glyph_hor_advance(gid).unwrap_or(0) as f32 * scale;
+        let advance = advances.advance_width(gid).unwrap_or(0.0) * scale;
 
         let mut outline = GlyphOutline { pb: PathBuilder::new() };
-        if face.outline_glyph(gid, &mut outline).is_some() {
+        let drawn = outlines
+            .get(gid)
+            .map(|glyph| glyph.draw(DrawSettings::unhinted(unscaled.0, unscaled.1), &mut outline));
+        if matches!(drawn, Some(Ok(_))) {
             if let Some(path) = outline.pb.finish() {
                 let transform = Transform::from_row(scale, 0.0, 0.0, -scale, pen_x, baseline_y)
                     .post_concat(page_transform);
@@ -155,7 +168,7 @@ fn draw_text(
 #[allow(clippy::too_many_arguments)]
 fn draw_lines(
     pixmap: &mut Pixmap,
-    face: &Face,
+    face: &FontRef,
     text: &str,
     ys: &[f32],
     x: f32,
