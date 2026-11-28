@@ -1,0 +1,25 @@
+# Keeps the hash-pinned GitHub Actions and the Cargo dependencies current.
+#
+# Supply chain: a new version must have been published for 7 days before
+# Dependabot proposes it (the same rule as `global-min-publish-age` in
+# ~/.cargo/config.toml). Compromised releases are usually yanked within hours.
+# Cargo updates arrive as one grouped PR per week so CI (build, tests,
+# cargo-deny) runs once over the whole set.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7

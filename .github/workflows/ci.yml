@@ -1,0 +1,45 @@
+# Builds and tests on every push and pull request, then runs cargo-deny over
+# the dependency tree: RustSec advisories, licence allow-list, duplicate
+# versions, and the rule that every crate comes from crates.io.
+#
+# Security: all actions are pinned to a commit hash (tag as comment), the job
+# has read-only permissions, the checkout keeps no token, and Cargo builds
+# strictly from Cargo.lock (--locked). cargo-deny itself is installed at a
+# fixed version rather than through a third-party action; rust-cache keeps
+# the compiled binary between runs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - run: cargo build --locked --all-targets
+      - run: cargo test --locked
+
+      # Fixed version: `cargo install` ignores the publish-age cooldown.
+      - run: cargo install cargo-deny@0.20.2 --locked
+      - run: cargo deny check

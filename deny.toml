@@ -1,0 +1,42 @@
+# cargo-deny configuration. Run locally with `cargo deny check`;
+# CI runs the same command. Reference: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+# RustSec advisory database: vulnerabilities, unmaintained and yanked crates.
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+  # ttf-parser is unmaintained since Nov 2026 (not vulnerable). It only parses
+  # the two Liberation Sans files embedded at build time, never user input, so
+  # the exposure is nil until a real advisory appears. Migration target when it
+  # does, or when text_metrics.rs is next touched: skrifa (Google fontations).
+  { id = "RUSTSEC-2026-0192", reason = "unmaintained, trusted embedded fonts only; migrate to skrifa" },
+]
+
+# Only permissive licences. Add to the list deliberately when a new
+# dependency needs it; never widen it to make a check pass.
+[licenses]
+version = 2
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Two versions of the same crate double the audit surface. Warn only, since
+# the png/flate2 pair currently pulls in two miniz_oxide generations.
+multiple-versions = "warn"
+wildcards = "deny"
+
+# Every crate must come from crates.io; no git or unknown registry sources.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
