@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Rust port of a Python `nodegraph` library: parses a small text DSL describing
 node/edge diagrams, computes a layered layout, and renders to SVG and PNG.
-Only two external dependencies (`ttf-parser`, `tiny-skia`) — no `clap`, no
+Only two direct dependencies (`skrifa`, `tiny-skia`) — no `clap`, no
 `resvg`/`usvg`. The build has been verified to compile and produce output
 (`cargo build` succeeds).
 
@@ -61,7 +61,7 @@ parser.rs  →  Graph (model.rs)  →  layout.rs  →  render_svg.rs
   exactly as wide as its rendered text. Handles all 4 `Direction`s by laying
   out `Right`/`Down` first, then mirroring for `Left`/`Up`.
 - `text_metrics.rs` — the single source of truth for glyph measurement,
-  backed by `ttf-parser`. Both `layout.rs` (box sizing) and `render_png.rs`
+  backed by `skrifa`. Both `layout.rs` (box sizing) and `render_png.rs`
   (glyph outlines) call into this, which is *why* PNG and SVG output stay in
   sync: PNG doesn't rasterize the SVG, it draws primitives directly against
   the same measurements.
@@ -76,9 +76,9 @@ parser.rs  →  Graph (model.rs)  →  layout.rs  →  render_svg.rs
 - `render_svg.rs` — string-building SVG output.
 - `render_png.rs` — draws the *same* geometry as vector primitives via
   `tiny-skia` (rounded rects, stroked lines, filled arrowhead triangles) and
-  extracts glyph outlines directly from the embedded font via `ttf-parser`'s
-  `OutlineBuilder`, rather than piping the SVG through a rasterizer. This is
-  the file most likely to need adjustment if `tiny-skia`/`ttf-parser` APIs
+  extracts glyph outlines directly from the embedded font via `skrifa`'s
+  `OutlinePen`, rather than piping the SVG through a rasterizer. This is
+  the file most likely to need adjustment if `tiny-skia`/`skrifa` APIs
   drift — the geometry/logic should stay correct even if a method signature
   moves; check docs.rs for the current signatures.
 - `src/bin/nodegraph.rs` — CLI entry point with hand-rolled arg parsing

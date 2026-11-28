@@ -8,13 +8,6 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-  # ttf-parser is unmaintained since Nov 2026 (not vulnerable). It only parses
-  # the two Liberation Sans files embedded at build time, never user input, so
-  # the exposure is nil until a real advisory appears. Migration target when it
-  # does, or when text_metrics.rs is next touched: skrifa (Google fontations).
-  { id = "RUSTSEC-2026-0192", reason = "unmaintained, trusted embedded fonts only; migrate to skrifa" },
-]
 
 # Only permissive licences. Add to the list deliberately when a new
 # dependency needs it; never widen it to make a check pass.
@@ -26,6 +19,8 @@ allow = [
   "BSD-2-Clause",
   "BSD-3-Clause",
   "Zlib",
+  # ICU4X crates (yoke, zerofrom) and unicode-ident, pulled in by skrifa.
+  "Unicode-3.0",
 ]
 confidence-threshold = 0.9
 

@@ -1,7 +1,7 @@
 //! nodegraph diagram.txt -o out.svg out.png [--theme kraft] [--transparent] [--scale 2]
 //!
 //! Hand-rolled argument parsing to keep the dependency list to exactly
-//! two crates (ttf-parser, tiny-skia) - no clap.
+//! two crates (skrifa, tiny-skia) - no clap.
 
 use nodegraph::model::Background;
 

@@ -2,7 +2,7 @@
 
 A small Rust library and CLI that parses a text DSL describing node/edge
 diagrams, computes a layered layout, and renders it to SVG and PNG. Only
-two dependencies (`ttf-parser`, `tiny-skia`) — no `clap`, no
+two direct dependencies (`skrifa`, `tiny-skia`) — no `clap`, no
 `resvg`/`usvg`.
 
 <img src="examples/branching.png" width="320" alt="example diagram rendered from examples/branching.txt">
@@ -11,13 +11,13 @@ two dependencies (`ttf-parser`, `tiny-skia`) — no `clap`, no
 
 This library was shamelessly vibe coded for my own personal use and in a time of need - thanks to Claude! I know that there's a few tools out there in this department, that are kind of nice. But I had certain things in mind that I wanted to tackle with this. And Claude and I did. That's enough for me on this road. Use it, if you like, at your own peril. 
 
-## Why tiny-skia + ttf-parser instead of resvg
+## Why tiny-skia + skrifa instead of resvg
 
 Piping the generated SVG through `resvg` would get PNG output "for free,"
 but that would mean *not* actually verifying the two output formats agree
 - the PNG would depend on `usvg`'s text-layout behavior rather than the
 same `layout.rs` the SVG renderer uses. Drawing PNG primitives directly
-with `tiny-skia`, using the same glyph metrics via `ttf-parser` that size
+with `tiny-skia`, using the same glyph metrics via `skrifa` that size
 the boxes in the first place, keeps a single "one layout, two independent
 renderers" architecture - and it's two small, stable crates rather than
 pulling in the full resvg/usvg stack.
